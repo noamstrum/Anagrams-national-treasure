@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master Treasure Solver</title>
+    <style>
+        body { background: #0d0d0d; color: #00ff41; font-family: 'Courier New', monospace; padding: 15px; text-align: center; }
+        .container { max-width: 450px; margin: auto; border: 1px solid #333; padding: 10px; border-radius: 8px; box-shadow: 0 0 20px rgba(0,255,65,0.1); }
+        h2 { color: #d4af37; letter-spacing: 2px; border-bottom: 2px solid #d4af37; display: inline-block; padding-bottom: 5px; }
+        input { width: 85%; padding: 15px; background: #000; border: 1px solid #00ff41; color: #00ff41; font-size: 1.3rem; text-transform: uppercase; margin: 15px 0; outline: none; }
+        button { width: 90%; padding: 15px; background: #d4af37; color: #000; font-weight: bold; border: none; border-radius: 5px; cursor: pointer; transition: 0.3s; }
+        button:active { background: #fff; }
+        .label { margin-top: 20px; font-weight: bold; color: #d4af37; font-size: 0.9rem; text-align: left; padding-left: 5%; }
+        .box { margin: 10px auto; width: 90%; background: #000; border: 1px solid #333; padding: 10px; text-align: left; overflow-y: auto; }
+        #dictionary-results { color: #fff; min-height: 80px; border-color: #00ff41; line-height: 1.8; }
+        #all-results { color: #666; height: 150px; font-size: 0.8rem; }
+        .word-chip { display: inline-block; background: #1a1a1a; border: 1px solid #00ff41; padding: 2px 8px; margin: 3px; border-radius: 4px; color: #00ff41; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>CIPHER ANALYZER</h2>
+    <input type="text" id="letters" placeholder="INPUT LETTERS" maxlength="8">
+    <button onclick="solve()">INITIATE SEARCH</button>
+
+    <div class="label">PRIMARY MATCHES (Real Words)</div>
+    <div id="dictionary-results" class="box">Ready...</div>
+
+    <div class="label">RAW PERMUTATIONS (Codes/Names)</div>
+    <div id="all-results" class="box">---</div>
+</div>
+
+<script>
+let dictionary = new Set();
+fetch('https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt')
+    .then(r => r.text())
+    .then(t => t.split('\n').forEach(w => dictionary.add(w.trim().toLowerCase())));
+
+function solve() {
+    const input = document.getElementById('letters').value.toLowerCase().replace(/[^a-z]/g, '');
+    if (input.length < 2) return;
+    if (input.length > 8) { alert("Max 8 letters for mobile stability."); return; }
+
+    const resultsDiv = document.getElementById('dictionary-results');
+    const allDiv = document.getElementById('all-results');
+    resultsDiv.innerHTML = "SCANNING DATABASE...";
+
+    // 1. Generate ALL sub-combinations and permutations
+    let allCombos = new Set();
+    
+    function getSubsets(str) {
+        let results = [''];
+        for (const char of str) {
+            const nextResults = results.map(r => r + char);
+            results = results.concat(nextResults);
+        }
+        return results.filter(s => s.length >= 3); // Only words 3+ letters
+    }
+
+    function permute(str, prefix = '') {
+        if (str.length === 0) { allCombos.add(prefix); }
+        else {
+            for (let i = 0; i < str.length; i++) {
+                permute(str.slice(0, i) + str.slice(i + 1), prefix + str[i]);
+            }
+        }
+    }
+
+    // Process
+    let subsets = getSubsets(input);
+    subsets.forEach(sub => permute(sub));
+
+    let uniqueList = Array.from(allCombos).sort();
+    let validWords = uniqueList.filter(w => dictionary.has(w));
+    
+    // Sort valid words by length (longest first)
+    validWords.sort((a, b) => b.length - a.length);
+
+    // Display
+    resultsDiv.innerHTML = validWords.map(w => `<span class="word-chip">${w}</span>`).join(' ') || "No dictionary matches.";
+    
+    // Only show full-length permutations in the bottom box to save space
+    let fullLength = uniqueList.filter(w => w.length === input.length);
+    allDiv.innerHTML = fullLength.join('<br>');
+}
+</script>
+</body>
+</html>
